@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Learning & Finance Assistant</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #0f172a; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 2rem; width: 100%; max-width: 420px; }
+    h3 { color: #f1f5f9; }
+    label { color: #94a3b8; font-size: 13px; }
+    .form-control { background: #0f172a; border: 1px solid #334155; color: #f1f5f9; }
+    .form-control:focus { background: #0f172a; border-color: #6366f1; color: #f1f5f9; box-shadow: none; }
+    .toggle-link { color: #6366f1; cursor: pointer; text-decoration: underline; }
+    p.small { color: #94a3b8; font-size: 13px; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h3 class="text-center mb-4">🎓 AI Learning Assistant</h3>
+
+  <div id="loginForm">
+    <div class="mb-3">
+      <label>Email</label>
+      <input type="email" id="loginEmail" class="form-control mt-1" placeholder="Enter your email">
+    </div>
+    <div class="mb-3">
+      <label>Password</label>
+      <input type="password" id="loginPass" class="form-control mt-1" placeholder="Enter your password">
+    </div>
+    <button onclick="loginUser()" class="btn btn-primary w-100 mt-2">Login</button>
+    <p class="text-center mt-3 small">
+      No account? <span class="toggle-link" onclick="toggleForm()">Register here</span>
+    </p>
+  </div>
+
+  <div id="registerForm" style="display:none">
+    <div class="mb-3">
+      <label>Full Name</label>
+      <input type="text" id="regName" class="form-control mt-1" placeholder="Enter your name">
+    </div>
+    <div class="mb-3">
+      <label>Email</label>
+      <input type="email" id="regEmail" class="form-control mt-1" placeholder="Enter your email">
+    </div>
+    <div class="mb-3">
+      <label>Password</label>
+      <input type="password" id="regPass" class="form-control mt-1" placeholder="Minimum 6 characters">
+    </div>
+    <button onclick="registerUser()" class="btn btn-success w-100 mt-2">Register</button>
+    <p class="text-center mt-3 small">
+      Have account? <span class="toggle-link" onclick="toggleForm()">Login here</span>
+    </p>
+  </div>
+
+  <p id="message" class="text-danger text-center mt-2" style="font-size:13px"></p>
+</div>
+
+<script type="module">
+  import { auth, db } from './js/firebase-init.js';
+  import {
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+  import { doc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) window.location.href = 'dashboard.html';
+  });
+
+  window.toggleForm = () => {
+    const lf = document.getElementById('loginForm');
+    const rf = document.getElementById('registerForm');
+    lf.style.display = lf.style.display === 'none' ? 'block' : 'none';
+    rf.style.display = rf.style.display === 'none' ? 'block' : 'none';
+  };
+
+  window.registerUser = async () => {
+    const name  = document.getElementById('regName').value;
+    const email = document.getElementById('regEmail').value;
+    const pass  = document.getElementById('regPass').value;
+    const msg   = document.getElementById('message');
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        name, email, createdAt: new Date().toISOString()
+      });
+      window.location.href = 'dashboard.html';
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  };
+
+  window.loginUser = async () => {
+    const email = document.getElementById('loginEmail').value;
+    const pass  = document.getElementById('loginPass').value;
+    const msg   = document.getElementById('message');
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+      window.location.href = 'dashboard.html';
+    } catch (err) {
+      msg.textContent = 'Invalid email or password.';
+    }
+  };
+</script>
+</body>
+</html>

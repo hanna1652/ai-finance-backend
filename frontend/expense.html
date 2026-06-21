@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expense Tracker</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #0f172a; color: #f1f5f9; }
+    .navbar { background: #1e293b; border-bottom: 1px solid #334155; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+    td {
+  color: #f1f5f9 !important;
+}
+
+#categorySummary span,
+#categorySummary div {
+  color: #f1f5f9 !important;
+}
+
+#categorySummary span[style*="color:#94a3b8"] {
+  color: #94a3b8 !important;
+}
+
+.empty-state {
+  color: #94a3b8 !important;
+}
+    label { color: #94a3b8; font-size: 13px; }
+    input, select { background: #0f172a !important; border: 1px solid #334155 !important; color: #f1f5f9 !important; border-radius: 8px; padding: 8px 12px; width: 100%; font-size: 13px; }
+    input:focus, select:focus { outline: none; border-color: #6366f1 !important; }
+    select option { background: #761b82; }
+    .btn-primary { background: #6366f1; border: none; }
+    .btn-primary:hover { background: #4f46e5; }
+    .stat-card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 16px; text-align: center; }
+    .stat-value { font-size: 24px; font-weight: 700; }
+    .stat-label { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+    .badge-cat { padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 500; }
+    .bar-track { background: #1e293b; border-radius: 4px; height: 8px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: .4s; }
+    table { width: 100%; border-collapse: collapse; }
+    th { font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left; }
+    td { font-size: 13px; padding: 10px; border-bottom: 1px solid rgba(255,255,255,.04); }
+    tr:last-child td { border: none; }
+    .empty-state { text-align: center; padding: 30px; color: #475569; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar px-4 py-3 d-flex justify-content-between align-items-center">
+  <span class="fw-bold">💰 Expense Tracker</span>
+  <div class="d-flex gap-3 align-items-center">
+    <a href="dashboard.html" class="text-secondary text-decoration-none">← Dashboard</a>
+    <button onclick="logout()" class="btn btn-sm btn-outline-danger">Logout</button>
+  </div>
+</nav>
+
+<div class="container mt-4">
+  <div class="row g-4">
+
+    <div class="col-md-4">
+      <div class="card p-4">
+        <h6 class="mb-3" style="color:#f3f7fc;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Add Expense</h6>
+        <div class="mb-3">
+          <label>Category</label>
+          <select id="expCat" class="mt-1">
+            <option>Food</option>
+            <option>Travel</option>
+            <option>Shopping</option>
+            <option>Education</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label>Amount (₹)</label>
+          <input type="number" id="expAmt" placeholder="0.00" class="mt-1">
+        </div>
+        <div class="mb-3">
+          <label>Description</label>
+          <input type="text" id="expDesc" placeholder="e.g. Zomato lunch" class="mt-1">
+        </div>
+        <div class="mb-3">
+          <label>Date</label>
+          <input type="date" id="expDate" class="mt-1">
+        </div>
+        <button onclick="addExpense()" class="btn btn-primary w-100">+ Add Expense</button>
+        <div id="expMsg" style="display:none;color:#22c55e;font-size:13px;margin-top:8px">✓ Expense added!</div>
+        <div id="expErr" style="display:none;color:#ef4444;font-size:13px;margin-top:8px"></div>
+      </div>
+
+      <div class="card p-4 mt-4">
+        <h6 class="mb-3" style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">This Month</h6>
+        <div id="categorySummary"></div>
+      </div>
+    </div>
+
+    <div class="col-md-8">
+      <div class="row g-3 mb-4">
+        <div class="col-4">
+          <div class="stat-card">
+            <div class="stat-value text-warning" id="totalSpent">₹0</div>
+            <div class="stat-label">Total Spent</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="stat-card">
+            <div class="stat-value text-danger" id="highestCat">—</div>
+            <div class="stat-label">Highest Category</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="stat-card">
+            <div class="stat-value text-info" id="totalTxns">0</div>
+            <div class="stat-label">Transactions</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Recent Transactions</h6>
+          <select id="filterCat" style="width:auto;padding:4px 10px;font-size:12px" onchange="filterExpenses()">
+            <option value="all">All Categories</option>
+            <option>Food</option>
+            <option>Travel</option>
+            <option>Shopping</option>
+            <option>Education</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div id="expensesList"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script type="module">
+  import { auth, db } from './js/firebase-init.js';
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+  import { collection, addDoc, getDocs, deleteDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  let currentUser = null;
+  let allExpenses = [];
+
+  const catColors = {
+    Food:      { bg: 'rgba(232,121,249,.15)', color: '#e879f9', icon: '🍕' },
+    Travel:    { bg: 'rgba(20,184,166,.15)',  color: '#14b8a6', icon: '🚗' },
+    Shopping:  { bg: 'rgba(245,158,11,.15)',  color: '#f59e0b', icon: '🛍️' },
+    Education: { bg: 'rgba(99,102,241,.15)',  color: '#6366f1', icon: '📚' },
+    Other:     { bg: 'rgba(148,163,184,.15)', color: '#94a3b8', icon: '💡' }
+  };
+
+  document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) { window.location.href = 'index.html'; return; }
+    currentUser = user;
+    loadExpenses();
+  });
+
+  window.logout = () => signOut(auth).then(() => window.location.href = 'index.html');
+
+  window.addExpense = async () => {
+    const cat  = document.getElementById('expCat').value;
+    const amt  = parseFloat(document.getElementById('expAmt').value);
+    const desc = document.getElementById('expDesc').value.trim();
+    const date = document.getElementById('expDate').value;
+    const msgEl = document.getElementById('expMsg');
+    const errEl = document.getElementById('expErr');
+    msgEl.style.display = 'none';
+    errEl.style.display = 'none';
+    if (!amt || amt <= 0) { errEl.textContent = 'Please enter a valid amount.'; errEl.style.display = 'block'; return; }
+    if (!desc) { errEl.textContent = 'Please enter a description.'; errEl.style.display = 'block'; return; }
+    try {
+      await addDoc(collection(db, 'expenses'), {
+        userId: currentUser.uid,
+        category: cat,
+        amount: amt,
+        description: desc,
+        date: date,
+        createdAt: new Date().toISOString()
+      });
+      msgEl.style.display = 'block';
+      setTimeout(() => msgEl.style.display = 'none', 2000);
+      document.getElementById('expAmt').value = '';
+      document.getElementById('expDesc').value = '';
+      loadExpenses();
+    } catch (err) {
+      errEl.textContent = 'Error: ' + err.message;
+      errEl.style.display = 'block';
+    }
+  };
+
+  async function loadExpenses() {
+    try {
+      const q = query(collection(db, 'expenses'), where('userId', '==', currentUser.uid));
+      const snap = await getDocs(q);
+      allExpenses = [];
+      snap.forEach(d => allExpenses.push({ id: d.id, ...d.data() }));
+      allExpenses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      renderExpenses(allExpenses);
+      renderStats();
+      renderCategorySummary();
+    } catch (err) { console.error(err); }
+  }
+
+  function renderStats() {
+    const total = allExpenses.reduce((s, e) => s + e.amount, 0);
+    document.getElementById('totalSpent').textContent = '₹' + total.toLocaleString('en-IN');
+    document.getElementById('totalTxns').textContent = allExpenses.length;
+    const catTotals = {};
+    allExpenses.forEach(e => catTotals[e.category] = (catTotals[e.category] || 0) + e.amount);
+    const highest = Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0];
+    document.getElementById('highestCat').textContent = highest ? highest[0] : '—';
+  }
+
+  function renderCategorySummary() {
+    const catTotals = {};
+    allExpenses.forEach(e => catTotals[e.category] = (catTotals[e.category] || 0) + e.amount);
+    const total = allExpenses.reduce((s, e) => s + e.amount, 0);
+    document.getElementById('categorySummary').innerHTML = ['Food','Travel','Shopping','Education','Other'].map(cat => {
+      const amt = catTotals[cat] || 0;
+      const pct = total ? Math.round((amt / total) * 100) : 0;
+      const c = catColors[cat];
+      return `<div class="mb-3">
+        <div class="d-flex justify-content-between" style="font-size:13px">
+          <span>${c.icon} ${cat}</span>
+          <span style="color:#94a3b8">₹${amt.toLocaleString('en-IN')} (${pct}%)</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${c.color}"></div></div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderExpenses(expenses) {
+    const list = document.getElementById('expensesList');
+    if (!expenses.length) {
+      list.innerHTML = `<div class="empty-state"><div style="font-size:36px">💸</div><div style="margin-top:8px">No expenses yet!</div></div>`;
+      return;
+    }
+    list.innerHTML = `<table>
+      <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th></th></tr></thead>
+      <tbody>${expenses.map(e => {
+        const c = catColors[e.category] || catColors.Other;
+        return `<tr>
+          <td style="color:#94a3b8">${e.date}</td>
+          <td><span class="badge-cat" style="background:${c.bg};color:${c.color}">${c.icon} ${e.category}</span></td>
+          <td>${e.description}</td>
+          <td style="color:#ef4444;font-weight:500">−₹${e.amount.toLocaleString('en-IN')}</td>
+          <td><button onclick="deleteExpense('${e.id}')" style="background:transparent;border:none;color:#475569;cursor:pointer;font-size:16px">🗑</button></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+  }
+
+  window.filterExpenses = () => {
+    const filter = document.getElementById('filterCat').value;
+    renderExpenses(filter === 'all' ? allExpenses : allExpenses.filter(e => e.category === filter));
+  };
+
+  window.deleteExpense = async (id) => {
+    if (!confirm('Delete this expense?')) return;
+    await deleteDoc(doc(db, 'expenses', id));
+    loadExpenses();
+  };
+</script>
+
+</body>
+</html>

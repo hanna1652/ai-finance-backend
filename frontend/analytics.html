@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning Analytics</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { background: #0f172a; color: #f1f5f9; }
+    .navbar { background: #1e293b; border-bottom: 1px solid #334155; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+    .stat-card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 16px; text-align: center; }
+    .stat-value { font-size: 28px; font-weight: 700; }
+    .stat-label { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+    .bar-track { background: #0f172a; border-radius: 4px; height: 18px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 600; color: #fff; transition: .6s; }
+    .empty-state { text-align: center; padding: 40px; color: #475569; }
+    canvas { max-height: 250px; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar px-4 py-3 d-flex justify-content-between align-items-center">
+  <span class="fw-bold">📊 Learning Analytics</span>
+  <div class="d-flex gap-3 align-items-center">
+    <a href="dashboard.html" class="text-secondary text-decoration-none">← Dashboard</a>
+    <button onclick="logout()" class="btn btn-sm btn-outline-danger">Logout</button>
+  </div>
+</nav>
+
+<div class="container mt-4">
+
+  <!-- Stats Row -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value text-primary" id="totalQuizzes">0</div>
+        <div class="stat-label">Total Quizzes</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value text-success" id="avgScore">0%</div>
+        <div class="stat-label">Average Score</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value text-warning" id="bestScore">0%</div>
+        <div class="stat-label">Best Score</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value text-info" id="bestTopic">—</div>
+        <div class="stat-label">Best Topic</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+
+    <!-- Score History Chart -->
+    <div class="col-md-8">
+      <div class="card p-4">
+        <h6 class="mb-3" style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Score History</h6>
+        <div id="chartArea">
+          <canvas id="scoreChart"></canvas>
+        </div>
+        <div id="noScores" class="empty-state" style="display:none">
+          <div style="font-size:36px">📝</div>
+          <div style="margin-top:8px">No quiz scores yet. Take a quiz to see your progress!</div>
+          <a href="quiz.html" class="btn btn-primary btn-sm mt-3">Take a Quiz</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Topic Performance -->
+    <div class="col-md-4">
+      <div class="card p-4">
+        <h6 class="mb-3" style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Topic Performance</h6>
+        <div id="topicPerformance"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Recent Quizzes -->
+  <div class="card p-4 mt-4">
+    <h6 class="mb-3" style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Recent Quiz History</h6>
+    <div id="recentQuizzes"></div>
+  </div>
+
+</div>
+
+<script type="module">
+  import { auth, db } from './js/firebase-init.js';
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+  import { collection, getDocs, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  let currentUser = null;
+  let scoreChart = null;
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) { window.location.href = 'index.html'; return; }
+    currentUser = user;
+    loadAnalytics();
+  });
+
+  window.logout = () => signOut(auth).then(() => window.location.href = 'index.html');
+
+  async function loadAnalytics() {
+    try {
+      const q = query(
+        collection(db, 'scores'),
+        where('userId', '==', currentUser.uid)
+      );
+      const snap = await getDocs(q);
+      let scores = [];
+      snap.forEach(d => scores.push({ id: d.id, ...d.data() }));
+      scores.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+      if (scores.length === 0) {
+        document.getElementById('chartArea').style.display = 'none';
+        document.getElementById('noScores').style.display = 'block';
+        return;
+      }
+
+      // Calculate stats
+      const percentages = scores.map(s => Math.round((s.score / s.total) * 100));
+      const avg = Math.round(percentages.reduce((a, b) => a + b, 0) / percentages.length);
+      const best = Math.max(...percentages);
+
+      // Topic stats
+      const topicMap = {};
+      scores.forEach(s => {
+        const topic = s.topic || 'General';
+        if (!topicMap[topic]) topicMap[topic] = { total: 0, count: 0 };
+        topicMap[topic].total += Math.round((s.score / s.total) * 100);
+        topicMap[topic].count++;
+      });
+      const topicAvgs = Object.entries(topicMap).map(([t, v]) => ({
+        topic: t,
+        avg: Math.round(v.total / v.count)
+      })).sort((a, b) => b.avg - a.avg);
+
+      const bestTopic = topicAvgs[0]?.topic || '—';
+
+      // Update stats
+      document.getElementById('totalQuizzes').textContent = scores.length;
+      document.getElementById('avgScore').textContent = avg + '%';
+      document.getElementById('bestScore').textContent = best + '%';
+      document.getElementById('bestTopic').textContent = bestTopic.length > 8 ? bestTopic.slice(0, 8) + '...' : bestTopic;
+
+      // Render chart
+      renderChart(scores, percentages);
+
+      // Render topic performance
+      renderTopics(topicAvgs);
+
+      // Render recent quizzes
+      renderRecentQuizzes(scores.reverse().slice(0, 8));
+
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function renderChart(scores, percentages) {
+    const ctx = document.getElementById('scoreChart').getContext('2d');
+    if (scoreChart) scoreChart.destroy();
+
+    scoreChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: scores.map((s, i) => 'Quiz ' + (i + 1)),
+        datasets: [{
+          label: 'Score %',
+          data: percentages,
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.1)',
+          tension: 0.3,
+          fill: true,
+          pointBackgroundColor: '#6366f1',
+          pointRadius: 5,
+          pointHoverRadius: 7
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => ctx.parsed.y + '%'
+            }
+          }
+        },
+        scales: {
+          y: {
+            min: 0, max: 100,
+            ticks: { color: '#94a3b8', callback: v => v + '%' },
+            grid: { color: 'rgba(255,255,255,0.05)' }
+          },
+          x: {
+            ticks: { color: '#94a3b8' },
+            grid: { color: 'rgba(255,255,255,0.05)' }
+          }
+        }
+      }
+    });
+  }
+
+  function renderTopics(topicAvgs) {
+    if (!topicAvgs.length) {
+      document.getElementById('topicPerformance').innerHTML = '<div style="color:#475569;font-size:13px">No topic data yet.</div>';
+      return;
+    }
+    document.getElementById('topicPerformance').innerHTML = topicAvgs.map(t => {
+      const color = t.avg >= 80 ? '#22c55e' : t.avg >= 60 ? '#f59e0b' : '#ef4444';
+      return `
+        <div class="mb-3">
+          <div class="d-flex justify-content-between" style="font-size:13px;margin-bottom:4px">
+            <span>${t.topic}</span>
+            <span style="color:${color};font-weight:600">${t.avg}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${t.avg}%;background:${color}">${t.avg}%</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderRecentQuizzes(scores) {
+    document.getElementById('recentQuizzes').innerHTML = `
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr>
+            <th style="font-size:11px;text-transform:uppercase;color:#94a3b8;padding:8px 10px;border-bottom:1px solid #334155;text-align:left">Topic</th>
+            <th style="font-size:11px;text-transform:uppercase;color:#94a3b8;padding:8px 10px;border-bottom:1px solid #334155;text-align:left">Score</th>
+            <th style="font-size:11px;text-transform:uppercase;color:#94a3b8;padding:8px 10px;border-bottom:1px solid #334155;text-align:left">Percentage</th>
+            <th style="font-size:11px;text-transform:uppercase;color:#94a3b8;padding:8px 10px;border-bottom:1px solid #334155;text-align:left">Grade</th>
+            <th style="font-size:11px;text-transform:uppercase;color:#94a3b8;padding:8px 10px;border-bottom:1px solid #334155;text-align:left">Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${scores.map(s => {
+            const pct = Math.round((s.score / s.total) * 100);
+            const grade = pct >= 80 ? '🎉 Excellent' : pct >= 60 ? '👍 Good' : pct >= 40 ? '📖 Average' : '💪 Needs Work';
+            const color = pct >= 80 ? '#22c55e' : pct >= 60 ? '#f59e0b' : '#ef4444';
+            const date = s.timestamp ? new Date(s.timestamp).toLocaleDateString('en-IN') : '—';
+            return `<tr>
+              <td style="padding:10px;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px">${s.topic || 'General'}</td>
+              <td style="padding:10px;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px">${s.score}/${s.total}</td>
+              <td style="padding:10px;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px;color:${color};font-weight:600">${pct}%</td>
+              <td style="padding:10px;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px">${grade}</td>
+              <td style="padding:10px;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px;color:#94a3b8">${date}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+  }
+</script>
+
+</body>
+</html>

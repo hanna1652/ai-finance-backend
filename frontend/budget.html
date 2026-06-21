@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Budget Manager</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #0f172a; color: #f1f5f9; }
+    .navbar { background: #1e293b; border-bottom: 1px solid #334155; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+    #budgetTable td,
+#budgetTable span,
+#budgetTable div {
+  color: #f1f5f9 !important;
+}
+
+td[style*="color:#ef4444"] {
+  color: #ef4444 !important;
+}
+
+td[style*="color:#22c55e"] {
+  color: #22c55e !important;
+}
+    label { color: #94a3b8; font-size: 13px; }
+    input { background: #0f172a !important; border: 1px solid #334155 !important; color: #f1f5f9 !important; border-radius: 8px; padding: 8px 12px; width: 100%; font-size: 13px; }
+    input:focus { outline: none; border-color: #6366f1 !important; }
+    .btn-primary { background: #6366f1; border: none; }
+    .btn-primary:hover { background: #4f46e5; }
+    .budget-row { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+    .bar-track { background: #1e293b; border-radius: 4px; height: 8px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: .4s; }
+    .badge-status { padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 500; }
+    table { width: 100%; border-collapse: collapse; }
+    th { font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left; }
+    td { font-size: 13px; padding: 10px; border-bottom: 1px solid rgba(255,255,255,.04); vertical-align: middle; }
+    tr:last-child td { border: none; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar px-4 py-3 d-flex justify-content-between align-items-center">
+  <span class="fw-bold">📋 Budget Manager</span>
+  <div class="d-flex gap-3 align-items-center">
+    <a href="dashboard.html" class="text-secondary text-decoration-none">← Dashboard</a>
+    <button onclick="logout()" class="btn btn-sm btn-outline-danger">Logout</button>
+  </div>
+</nav>
+
+<div class="container mt-4">
+  <div class="row g-4">
+
+    <!-- Set Budget -->
+    <div class="col-md-4">
+      <div class="card p-4">
+        <h6 class="mb-1" style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Set Monthly Budget</h6>
+        <p style="font-size:12px;color:#475569;margin-bottom:16px" id="currentMonth"></p>
+
+        <div class="mb-3">
+          <label>Total Monthly Budget (₹)</label>
+          <input type="number" id="budTotal" placeholder="e.g. 10000" class="mt-1">
+        </div>
+        <div class="mb-3">
+          <label>🍕 Food (₹)</label>
+          <input type="number" id="budFood" placeholder="e.g. 3000" class="mt-1">
+        </div>
+        <div class="mb-3">
+          <label>🚗 Travel (₹)</label>
+          <input type="number" id="budTravel" placeholder="e.g. 2000" class="mt-1">
+        </div>
+        <div class="mb-3">
+          <label>🛍️ Shopping (₹)</label>
+          <input type="number" id="budShopping" placeholder="e.g. 2000" class="mt-1">
+        </div>
+        <div class="mb-3">
+          <label>📚 Education (₹)</label>
+          <input type="number" id="budEducation" placeholder="e.g. 2000" class="mt-1">
+        </div>
+        <div class="mb-3">
+          <label>💡 Other (₹)</label>
+          <input type="number" id="budOther" placeholder="e.g. 1000" class="mt-1">
+        </div>
+
+        <button onclick="saveBudget()" class="btn btn-primary w-100">💾 Save Budget</button>
+        <div id="budMsg" style="display:none;color:#22c55e;font-size:13px;margin-top:8px">✓ Budget saved successfully!</div>
+      </div>
+    </div>
+
+    <!-- Budget vs Actual -->
+    <div class="col-md-8">
+
+      <!-- Total Overview -->
+      <div class="card p-4 mb-4">
+        <h6 class="mb-3" style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Monthly Overview</h6>
+        <div class="row g-3">
+          <div class="col-4">
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:14px;text-align:center">
+              <div style="font-size:22px;font-weight:700;color:#f1f5f9" id="overviewBudget">₹0</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:4px">Total Budget</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:14px;text-align:center">
+              <div style="font-size:22px;font-weight:700;color:#ef4444" id="overviewSpent">₹0</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:4px">Total Spent</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:14px;text-align:center">
+              <div style="font-size:22px;font-weight:700;color:#22c55e" id="overviewRemaining">₹0</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:4px">Remaining</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown -->
+      <div class="card p-4">
+        <h6 class="mb-3" style="color:#94a3b8;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Budget vs Actual</h6>
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Budget</th>
+              <th>Spent</th>
+              <th>Remaining</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="budgetTable"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { auth, db } from './js/firebase-init.js';
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+  import { doc, setDoc, getDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  let currentUser = null;
+  const month = new Date().toISOString().slice(0, 7);
+  document.getElementById('currentMonth').textContent = 'Month: ' + month;
+
+  const cats = ['Food', 'Travel', 'Shopping', 'Education', 'Other'];
+  const catIcons = { Food:'🍕', Travel:'🚗', Shopping:'🛍️', Education:'📚', Other:'💡' };
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) { window.location.href = 'index.html'; return; }
+    currentUser = user;
+    loadBudget();
+  });
+
+  window.logout = () => signOut(auth).then(() => window.location.href = 'index.html');
+
+  window.saveBudget = async () => {
+    const budgetData = {
+      total:     parseFloat(document.getElementById('budTotal').value) || 0,
+      Food:      parseFloat(document.getElementById('budFood').value) || 0,
+      Travel:    parseFloat(document.getElementById('budTravel').value) || 0,
+      Shopping:  parseFloat(document.getElementById('budShopping').value) || 0,
+      Education: parseFloat(document.getElementById('budEducation').value) || 0,
+      Other:     parseFloat(document.getElementById('budOther').value) || 0,
+      updatedAt: new Date().toISOString()
+    };
+
+    try {
+      await setDoc(doc(db, 'budgets', `${currentUser.uid}_${month}`), {
+        userId: currentUser.uid,
+        month: month,
+        ...budgetData
+      });
+      const msg = document.getElementById('budMsg');
+      msg.style.display = 'block';
+      setTimeout(() => msg.style.display = 'none', 3000);
+      loadBudget();
+    } catch (err) {
+      alert('Error saving budget: ' + err.message);
+    }
+  };
+
+  async function loadBudget() {
+    try {
+      // Load budget
+      const budDoc = await getDoc(doc(db, 'budgets', `${currentUser.uid}_${month}`));
+      const budget = budDoc.exists() ? budDoc.data() : {};
+
+      // Fill form
+      if (budDoc.exists()) {
+        document.getElementById('budTotal').value    = budget.total || '';
+        document.getElementById('budFood').value     = budget.Food || '';
+        document.getElementById('budTravel').value   = budget.Travel || '';
+        document.getElementById('budShopping').value = budget.Shopping || '';
+        document.getElementById('budEducation').value= budget.Education || '';
+        document.getElementById('budOther').value    = budget.Other || '';
+      }
+
+      // Load expenses for this month
+      const q = query(collection(db, 'expenses'), where('userId', '==', currentUser.uid));
+      const snap = await getDocs(q);
+      const catSpent = {};
+      cats.forEach(c => catSpent[c] = 0);
+
+      snap.forEach(d => {
+        const e = d.data();
+        if (e.date && e.date.startsWith(month)) {
+          catSpent[e.category] = (catSpent[e.category] || 0) + e.amount;
+        }
+      });
+
+      const totalBudget = budget.total || 0;
+      const totalSpent  = Object.values(catSpent).reduce((a, b) => a + b, 0);
+      const remaining   = totalBudget - totalSpent;
+
+      document.getElementById('overviewBudget').textContent    = '₹' + totalBudget.toLocaleString('en-IN');
+      document.getElementById('overviewSpent').textContent     = '₹' + totalSpent.toLocaleString('en-IN');
+      document.getElementById('overviewRemaining').textContent = '₹' + remaining.toLocaleString('en-IN');
+      document.getElementById('overviewRemaining').style.color = remaining >= 0 ? '#22c55e' : '#ef4444';
+
+      // Render table
+      document.getElementById('budgetTable').innerHTML = cats.map(cat => {
+        const budAmt  = budget[cat] || 0;
+        const spentAmt = catSpent[cat] || 0;
+        const rem     = budAmt - spentAmt;
+        const pct     = budAmt ? Math.min(100, Math.round((spentAmt / budAmt) * 100)) : 0;
+
+        let status, statusColor, statusBg;
+        if (budAmt === 0) {
+          status = 'No Budget'; statusColor = '#94a3b8'; statusBg = 'rgba(148,163,184,.1)';
+        } else if (rem < 0) {
+          status = '⚠ Over Budget'; statusColor = '#ef4444'; statusBg = 'rgba(239,68,68,.1)';
+        } else if (pct >= 80) {
+          status = '⚠ Almost Full'; statusColor = '#f59e0b'; statusBg = 'rgba(245,158,11,.1)';
+        } else {
+          status = '✓ Safe'; statusColor = '#22c55e'; statusBg = 'rgba(34,197,94,.1)';
+        }
+
+        const barColor = rem < 0 ? '#ef4444' : pct >= 80 ? '#f59e0b' : '#22c55e';
+
+        return `<tr>
+          <td>${catIcons[cat]} ${cat}</td>
+          <td>₹${budAmt.toLocaleString('en-IN')}</td>
+          <td style="color:#ef4444">₹${spentAmt.toLocaleString('en-IN')}</td>
+          <td style="color:${rem >= 0 ? '#22c55e' : '#ef4444'}">₹${Math.abs(rem).toLocaleString('en-IN')} ${rem < 0 ? '(over)' : ''}</td>
+          <td><span class="badge-status" style="background:${statusBg};color:${statusColor}">${status}</span></td>
+        </tr>
+        <tr>
+          <td colspan="5" style="padding:0 10px 10px">
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${pct}%;background:${barColor}"></div>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+    } catch (err) {
+      console.error(err);
+    }
+  }
+</script>
+
+</body>
+</html>
